@@ -1,162 +1,72 @@
-# Skeleton Theme Agent Guide
+# Guide pour les agents de code — boutique Maison Valène
 
-A minimal Shopify theme that defines page structure directly in Liquid. This
-file lists the repository conventions that aren't obvious from an individual
-file. The code is the source of truth.
+Boutique e-commerce autonome (Next.js 16 App Router, React 19, TypeScript,
+Prisma 6, Stripe Checkout). Langue du site : français, tutoiement côté client.
+Le cahier des charges et les points ouverts sont dans `docs/`.
 
-## Non-negotiables when editing this theme
+## Règles non négociables
 
-- **No sections:** no `sections/` folder, no `{% section %}`/`{% sections %}`
-  tags, no JSON templates, no schema `presets`.
-- **No Liquid-embedded assets:** no `{% stylesheet %}`, no `{% javascript %}`.
-  All CSS and JavaScript live in `assets/`.
-- **Direct Liquid templates:** templates render page content from blocks,
-  snippets, and inline markup. Don't introduce a section for markup that is
-  used by only one page.
-- **Template-owned containers:** each `templates/*.liquid` file is the
-  composition root and wraps its page content in one or more `container`
-  blocks — one per vertical slice. `layout/theme.liquid` wraps only the
-  `header` and `footer` blocks in their own `container` blocks and renders
-  `content_for_layout` in a plain `<main>`; `layout/password.liquid` renders
-  `content_for_layout` in a plain `<main>`, and its template owns the
-  container. The exception is `gift_card.liquid` (`{% layout none %}`): it
-  manages its own document structure.
-- **Whitespace matters:** include whitespace between an HTML tag name and a
-  following Liquid delimiter (`<li {% ... %}`, not `<li{% ... %}`).
-- **Translated UI only:** every user-facing string uses a literal
-  `{{ 'key' | t }}` call.
-- **Shopify routes for storefront URLs:** use Liquid `routes.*` for every
-  storefront path; never hardcode `/cart`, `/search`, or `/collections`.
+- **Prix côté serveur** : un montant ne vient jamais du navigateur. Le serveur
+  recalcule tout avec `lib/pricing.ts` à partir de `lib/catalog.ts`.
+- **Paiement** : seul un webhook Stripe à signature vérifiée peut passer une
+  commande à `PAID` (`lib/orders.ts`). Ne jamais marquer une commande payée
+  depuis une page de retour ou un appel client.
+- **Idempotence** : tout nouveau traitement d'événement passe par
+  `processStripeEvent` (enregistrement `StripeEvent` dans la même transaction).
+- **Aucune donnée carte**, aucun secret ni donnée personnelle dans le code, les
+  logs, les tests ou Git. Les secrets vivent dans `.env` (ignoré) ; mettre à jour
+  `.env.example` (valeurs factices) quand une variable est ajoutée.
+- **Validation** : chaque entrée d'API passe par un schéma Zod `.strict()`.
+- **CSP** : pas de script inline ni de domaine tiers sans mettre à jour
+  `proxy.ts`. Tout traceur d'audience ou publicitaire n'est chargé qu'après
+  `hasConsent()` (`components/CookieConsent.tsx`).
+- **Pas de contenu inventé présenté comme réel** : aucun avis client, note,
+  chiffre de ventes ou allégation santé (repousse, chute) fictifs.
+- **Mentions légales** : ne pas remplacer un `[À COMPLÉTER]` par une valeur
+  supposée ; demander à l'utilisatrice. Lister les nouvelles inconnues dans
+  `docs/A-CONFIRMER.md`.
+- **Base de données** : modifier `prisma/schema.prisma` puis créer une migration
+  versionnée (`npx prisma migrate dev --name <nom>`). Jamais de reset sur une
+  base autre que la base de test.
 
-## Page structure
+## Conventions
 
-```
-layout/theme.liquid    → {% block 'container' %} (header) + <main> content_for_layout + {% block 'container' %} (footer)
-layout/password.liquid → <main> content_for_layout
-templates/*.liquid     → {% block 'container' %} → blocks / snippets / inline HTML
-```
+- Next.js 16 : `proxy.ts` remplace `middleware.ts` ; `params` et `searchParams`
+  sont des `Promise` (les `await`). Doc embarquée : `node_modules/next/dist/docs/`.
+- Variables serveur lues à l'exécution : `SITE_URL` (pas de `NEXT_PUBLIC_` pour
+  ce qui sert aux contrôles de sécurité : ces variables sont figées au build).
+- Montants en centimes (`Int`), affichage via `formatPrice` (`lib/money.ts`).
+- Composants serveur par défaut ; `'use client'` seulement si état ou événements.
+- Styles dans `app/globals.css` (variables de marque en tête de fichier), classes
+  en kebab-case façon BEM (`bloc__element--variante`).
+- Accessibilité : libellés sur les boutons-icônes, `role="status"`/`alert` pour
+  les messages, navigation clavier, `alt` descriptifs en français.
+- Images dans `public/images/` en WebP, largeur et hauteur réelles passées à
+  `next/image`.
 
-Neither layout wraps `content_for_layout` in a `container` block; each renders
-it in a plain `<main>`. In `theme.liquid` the `header` and `footer` blocks each
-get their own `container` block. Every template is the composition root and
-wraps its page content in one or more `container` blocks — a template may hold
-any number of containers, one per vertical slice.
+## Vérifications avant de terminer une tâche
 
-## The block tag
-
-```liquid
-{% block 'name', named_parameter: value %}
-  Body content
-{% endblock %}
-```
-
-The tag works like `{% render %}`, but renders `blocks/name.liquid`. Every
-named parameter is available as a plain variable inside the block. If its name
-matches a setting declared in the block's schema, it also sets
-`block.settings.<id>`. A parameter with no matching schema setting is only a
-variable.
-
-For example, the container schema declares `alignment`, but not `tag`:
-
-```liquid
-{% block 'container', alignment: 'center', tag: 'div' %}
-  {{ page.content }}
-{% endblock %}
+```bash
+npm run lint && npm test && npm run build
 ```
 
-Inside the container, both `alignment` and `block.settings.alignment` return
-`center`; `tag` returns `div` and does not create `block.settings.tag`. Continue
-to use `block.settings.<id>` for schema-backed controls in block implementations.
-`class` is an ordinary parameter with no special platform behavior.
+Pour un changement d'interface ou de parcours : `npm run test:e2e` (après build,
+avec `DATABASE_URL=file:./e2e.db npx prisma migrate deploy` la première fois).
+Ajouter ou adapter les tests des fonctionnalités critiques (prix, commande,
+paiement, sécurité).
 
-`{% doc %}` documents parameters; it does not declare, validate, or bind them.
-A parameter documented only in LiquidDoc is read as a plain variable and does
-not become a schema setting. Use `{% schema %}` for merchant-editable controls.
-Inline literal arrays are supported in `{% block %}` arguments; `{% render %}` and `{% partial %}` do not
-accept inline literal arrays.
-
-The content between `{% block %}` and `{% endblock %}` is available inside the
-block as `{{ content }}`. Always include the closing `{% endblock %}` tag,
-even when the call has no body content. The body is rendered in the caller's
-scope; it cannot read the callee's settings or local assignments. Prefer body
-content for display-only text and markup instead of adding `title`, `body`, or
-`heading` parameters. Add parameters when the block needs data or must change
-how it renders.
-
-Executable `{% block %}` tags are allowed only in `layout/` and `templates/`.
-Keep child calls in the caller-owned body, never in block or snippet
-implementations. LiquidDoc examples may show block calls, but must be authored
-in a layout or template when used.
-
-## The partial tag
-
-```liquid
-{% partial 'name' %}...{% endpartial %}
-```
-
-Partials name inline regions of server-rendered HTML. JavaScript can request a
-region by name and replace the matching region in the DOM. The name in the
-Liquid template and the name in JavaScript must match.
-
-The theme currently ships no `{% partial %}` region (the former `liquid-tips`
-demo was removed so the storefront never depends on the feature flag below).
-When adding one, import `partials` from
-`@shopify/partial-rendering`. Use `refresh()` to fetch and apply regions from
-the current page URL, or `fetch()` followed by `apply()` when you need control
-over the request URL, method, body, or when the update appears. Fetch related
-regions together so one response keeps them synchronized. Build request URLs
-from the current page URL or Liquid `routes.*` to preserve locale and market
-routing.
-
-`apply()` preserves focus, text selection, form values, and scroll position.
-It also preserves input, textarea, and select values when returned markup
-changes them: explicitly update server-adjusted controls after applying the
-partial (for example, a cart quantity corrected by inventory validation).
-Cancel stale requests with an `AbortSignal`, use `aria-busy` while loading,
-announce meaningful results in a live region, and restore transient DOM state
-such as open disclosures. Read URL state from `window.location.search` so
-shared links and browser navigation produce the same result.
-
-The `{% partial %}` tag renders on the storefront only when
-`shop.features.agentic_editor_enabled?` is on and the page is served by
-StorefrontRenderer; otherwise the storefront raises `Unknown tag 'partial'`.
-
-## Blocks
-
-Every block must:
-
-- Start with a `{% doc %}` header with typed params.
-- Include a `{% schema %}` tag without `presets`.
-- Document each named parameter that the block reads, such as `tag` or `class`.
-- Document `content` in LiquidDoc and indicate whether it is required or
-  optional: `@param {string} content` or `@param {string} [content]`. For
-  self-contained blocks, describe that callers must leave the body empty.
-- Render `{{ content }}` where caller-supplied body content belongs.
-  Self-contained blocks may omit the outlet and use an empty caller body.
-- Keep executable child block calls in layouts or templates.
-- Keep `{{ block.shopify_attributes }}` on the root element so the theme editor
-  can identify the block.
-
-Skeleton keeps `.theme-check.yml` as a pristine
-`extends: theme-check:recommended` with **zero overrides**. Fix Theme Check
-errors in the Liquid instead of adding configuration exceptions.
-
-Current blocks: `container`, `header`, `footer`, `hero`, `features`,
-`featured-products`, `image-with-text`, `testimonials`, `testimonial`, `faq`,
-`faq-item`, `newsletter`, `product-main`, `related-products`.
-
-Merchant-editable text follows one pattern: the schema setting has no
-default, and the block falls back to a translation (`{{ 'key' | t }}`) when the
-setting is blank. Repeated child blocks (`testimonial`, `faq-item`) receive
-their fallback translation keys as `default_*` parameters from the template.
-The storefront default locale is French (`locales/fr.default.json`).
-
-## Theme map
+## Carte du projet
 
 ```
-blocks/               container, header, footer, home-page blocks, product blocks
-templates/            *.liquid page structure (no JSON templates)
-layout/               theme.liquid document shell: header/footer container blocks + <main>
-snippets/             internal utilities (css-variables, meta-tags, price, product-card, stars)
-assets/               CSS, JavaScript, and other static assets
+app/                 pages et routes API (checkout, webhooks/stripe, health)
+components/          interface (CartProvider, CartView, CookieConsent…)
+lib/catalog.ts       produits, prix, textes, INCI, images
+lib/shop-config.ts   livraison, remises, identité vendeur, version du consentement
+lib/pricing.ts       calcul du panier (pur, partagé client/serveur)
+lib/orders.ts        commandes + traitement des webhooks Stripe
+prisma/              schéma + migrations
+tests/unit           Vitest (base SQLite de test recréée à chaque lancement)
+tests/e2e            Playwright (desktop + mobile)
+docs/                architecture & ADR, checklist de mise en ligne, points à confirmer
+archive/             ancien thème Shopify (référence uniquement, ne pas modifier)
 ```

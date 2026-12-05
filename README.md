@@ -1,213 +1,144 @@
-<h1 align="center" style="position: relative;">
-  <br>
-  Shopify Skeleton Theme
-</h1>
+# Maison Valène Paris — boutique en ligne
 
-A minimal Shopify theme built on block-first composition. Templates compose each
-page directly from blocks, snippets, and inline markup — no sections, no JSON
-templates. It's designed to stay lean and to be edited by coding agents as
-readily as by people.
+Boutique e-commerce du **Scalp Care System** (Méthode E.S.N™) : brosse massante,
+sérum exfoliant, huile fortifiante au romarin, packs Reset 30 Jours™ et
+Transformation 60 Jours™.
 
-<p align="center">
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
-  <a href="./actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Shopify/skeleton-theme/actions/workflows/ci.yml/badge.svg"></a>
-</p>
+> **Statut : développement / préproduction.** La boutique n'est pas prête à
+> vendre tant que les éléments de [`docs/A-CONFIRMER.md`](docs/A-CONFIRMER.md)
+> et la [checklist de mise en ligne](docs/CHECKLIST-MISE-EN-LIGNE.md) ne sont
+> pas traités.
 
-## Guide de la boutique (FR)
+## Technologies
 
-Thème luxe pour boutique de cosmétiques : fond crème, texte noir, accents dorés,
-titres à empattements. Textes de la boutique en français (`locales/fr.default.json`).
+| Rôle | Choix |
+| --- | --- |
+| Application (pages + API) | Next.js 16 (App Router), React 19, TypeScript |
+| Base de données | Prisma 6 + SQLite en local (PostgreSQL recommandé en production) |
+| Paiement | Stripe Checkout (page de paiement hébergée par Stripe) + webhooks signés |
+| Validation | Zod |
+| Tests | Vitest (unitaires + intégration sur base de test), Playwright (parcours) |
 
-**Personnaliser depuis l'éditeur Shopify** (Boutique en ligne → Thèmes → Personnaliser) :
+Détails et justification : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-- **Paramètres du thème** : logo, favicon, couleurs, polices, arrondis, format des
-  images produit, seuil de livraison offerte, note de commande, liens réseaux sociaux.
-- **Accueil** : grande bannière, bandeau de réassurance, produits phares (choix de
-  la collection), image avec texte, avis clients, FAQ, newsletter.
-- **Produit** : marque, quantité, paiement express, engagements, textes
-  « Conseils d'utilisation » et « Livraison & retours ». L'onglet « Ingrédients »
-  apparaît si le métachamp produit `custom.ingredients` est rempli.
-- **En-tête / pied de page** : barre d'annonce, menus (`main-menu`, `footer`).
+## Installation locale
 
-Un champ de texte laissé vide affiche le texte par défaut. Pour changer ce texte
-par défaut partout : Boutique en ligne → Thèmes → … → Modifier le contenu par défaut.
-
-## Getting started
-
-### Prerequisites
-
-Before starting, ensure you have the latest Shopify CLI installed:
-
-- [Shopify CLI](https://shopify.dev/docs/api/shopify-cli) – helps you download, upload, preview themes, and streamline your workflows
-
-If you use VS Code:
-
-- [Shopify Liquid VS Code Extension](https://shopify.dev/docs/storefronts/themes/tools/shopify-liquid-vscode) – provides syntax highlighting, linting, inline documentation, and auto-completion specifically designed for Liquid templates
-
-### Clone
-
-Clone this repository using Git or Shopify CLI:
+Prérequis : Node.js 20.9 ou plus récent (22 recommandé).
 
 ```bash
-git clone git@github.com:Shopify/skeleton-theme.git
-# or
-shopify theme init
+npm install
 ```
-
-### Preview
-
-Preview this theme using Shopify CLI:
 
 ```bash
-shopify theme dev
+cp .env.example .env
 ```
 
-## Theme architecture
+Renseigner `.env` (jamais commité). Créer la base locale :
 
 ```bash
-.
-├── assets          # CSS, JavaScript, and other static assets
-├── blocks          # Reusable, customizable UI components
-├── config          # Global theme settings and customization options
-├── layout          # Top-level page wrappers
-├── locales         # Translation files for theme internationalization
-├── snippets        # Reusable Liquid code or HTML fragments
-└── templates       # Liquid composition roots, one per page type
+npx prisma migrate dev
 ```
 
-To learn more, refer to the [theme architecture documentation](https://shopify.dev/docs/storefronts/themes/architecture).
+Lancer le site sur http://localhost:3000 :
 
-## Block-first composition
-
-Every page is composed from blocks. The composition flows in one direction:
-
-```
-templates/*.liquid → {% block 'container' %} → blocks / snippets / inline markup
+```bash
+npm run dev
 ```
 
-### Templates
+Sans clé Stripe, tout fonctionne sauf le paiement : le panier affiche
+« Le paiement en ligne n'est pas encore configuré ».
 
-[Templates](https://shopify.dev/docs/storefronts/themes/architecture/templates#template-types)
-control what's rendered on each type of page. In this theme they are Liquid
-files (`templates/*.liquid`), not JSON. Each template is a composition root:
-it wraps its page content in one or more `container` blocks — one per vertical
-slice — and composes blocks, snippets, and inline markup inside them. The layout
-renders `content_for_layout` in a plain `<main>` and reserves the `container`
-block for the header and footer only.
+### Tester le paiement (mode test Stripe)
 
-For example, `templates/index.liquid` wraps the `hello-world` block in a
-container:
+1. Créer un compte Stripe, rester en **mode test**, copier la clé secrète `sk_test_…` dans `STRIPE_SECRET_KEY`.
+2. Installer la [Stripe CLI](https://docs.stripe.com/stripe-cli), puis transférer les webhooks vers le site local :
 
-```liquid
-{% block 'container' %}
-  {% block 'hello-world' %}
-    {% block 'liquid-tips', tips: ['hello_world.liquid_tips_1', 'hello_world.liquid_tips_2', 'hello_world.liquid_tips_3'] %}{% endblock %}
-  {% endblock %}
-{% endblock %}
+```bash
+stripe listen --forward-to localhost:3000/api/webhooks/stripe
 ```
 
-### Blocks
+3. Copier le secret `whsec_…` affiché dans `STRIPE_WEBHOOK_SECRET`, relancer `npm run dev`.
+4. Payer avec la carte de test `4242 4242 4242 4242` (date future, CVC quelconque), ou `4000 0027 6000 3184` pour tester 3-D Secure.
+5. La page de confirmation affiche « Merci » uniquement après réception du webhook signé.
 
-[Blocks](https://shopify.dev/docs/storefronts/themes/architecture/blocks) are
-the theme's building units. Each block is a single file in `blocks/`, opens with
-a `{% doc %}` header describing its parameters, and ends with a `{% schema %}`
-(no `presets`). A block renders caller-supplied content through
-`{{ content }}` and keeps `{{ block.shopify_attributes }}` on its root
-element for theme-editor support. Self-contained blocks can omit the content
-outlet and accept an empty body.
+## Tests
 
-Executable `{% block %}` calls belong only in `layout/` and `templates/`.
-Nested calls stay in the caller-owned body, rather than in block or snippet
-implementations. The body renders in the caller's scope before the block
-implementation; it cannot read that block's settings or local assignments.
+Tests unitaires et d'intégration (prix, validation, commandes, webhooks, sécurité de l'API) :
 
-Pass all parameters as plain named arguments:
-
-```liquid
-{% block 'container', alignment: 'center', tag: 'div' %}
-  {{ page.content }}
-{% endblock %}
+```bash
+npm test
 ```
 
-Every argument is a plain variable inside the block. Since the container
-schema declares `alignment`, that argument also sets
-`block.settings.alignment`: both reads return `center`. The `tag` argument
-has no matching schema setting, so it is only the variable `tag`. `class`
-is likewise an ordinary parameter with no special platform behavior.
+Parcours complets dans un vrai navigateur (nécessite un build) :
 
-LiquidDoc documents parameters; it does not declare, validate, or bind them.
-Use schema settings for merchant-editable controls, and document whether body
-content is required (`@param {string} content`) or optional
-(`@param {string} [content]`). Prefer body content for display-only text and
-markup; use parameters for data or choices that affect how a block renders.
-Inline literal arrays, such as the `tips` list above, are supported by the
-block tag; render and partial tags do not accept inline literal arrays.
-
-The `container` block owns a page region's outer layout element. Each template
-wraps its content in one or more `container` blocks, and `layout/theme.liquid`
-wraps the `header` and `footer` blocks in their own containers while rendering
-`content_for_layout` in a plain `<main>`. `blocks/hello-world.liquid` is the
-theme's starter demo block.
-
-## Non-negotiables
-
-This theme deliberately excludes the section-based model. When editing it:
-
-- No `sections/` directory, and no `{% section %}` / `{% sections %}` tags.
-- No JSON templates and no schema `presets`.
-- No Liquid-embedded assets: keep all CSS and JavaScript in `assets/` rather
-  `{% stylesheet %}` / `{% javascript %}` blocks.
-- Compose pages from blocks and inline markup, not single-use page sections.
-- Invoke blocks only in layouts and templates; render caller bodies with
-  `{{ content }}` inside block implementations.
-
-[`AGENTS.md`](./AGENTS.md) is the source of truth for the theme's dialect and the
-full set of rules coding agents follow.
-
-## CSS and JavaScript
-
-All theme CSS and JavaScript live in [`assets/`](./assets/), rather than being
-embedded in Liquid. This keeps blocks focused on markup without requiring
-assets to live in a single file.
-
-## Partial updates
-
-Partials mark named regions of server-rendered HTML that JavaScript can update
-without a full page reload. Wrap only the content that changes. In this theme,
-`blocks/liquid-tips.liquid` wraps the tip sentence in
-`{% partial 'liquid-tip' %}...{% endpartial %}`, and
-`assets/liquid-tips.js` updates it with:
-
-```js
-import { partials } from '@shopify/partial-rendering';
-
-await partials.refresh('liquid-tip');
+```bash
+npm run build
 ```
 
-The Liquid region name and JavaScript target must match. `refresh()` fetches
-and applies updates from the current page URL. Use `fetch()` followed by
-`apply()` for control over the request or when the update appears, and fetch
-related regions together. Build URLs from the current page URL or Liquid
-`routes.*` so requests preserve locale and market routing.
+```bash
+DATABASE_URL=file:./e2e.db npx prisma migrate deploy
+```
 
-`apply()` preserves focus, text selection, form values, and scroll position.
-If the server corrects a form value, such as a cart quantity, explicitly update
-the control after applying the partial; the returned markup alone does not
-replace its preserved value. Cancel stale requests, provide loading feedback
-and accessible announcements, and restore transient state such as open
-disclosures. Read URL state from `window.location.search` for shared links
-and browser navigation.
+```bash
+npm run test:e2e
+```
 
-The partial tag currently requires `shop.features.agentic_editor_enabled?`
-and StorefrontRenderer; otherwise the storefront raises
-`Unknown tag 'partial'`.
+Vérification des types :
 
-## Contributing
+```bash
+npm run lint
+```
 
-We're excited for your contributions to the Skeleton Theme! This repository aims to remain as lean, lightweight, and fundamental as possible, and we kindly ask your contributions to align with this intention.
+La CI GitHub (`.github/workflows/ci.yml`) exécute tout cela à chaque push.
 
-Visit our [CONTRIBUTING.md](./CONTRIBUTING.md) for a detailed overview of our process, guidelines, and recommendations.
+## Structure
 
-## License
+```
+app/                 pages (accueil, boutique, produits, panier, commande, pages légales) et API
+  api/checkout       création de la commande + session Stripe
+  api/webhooks/stripe  réception des événements de paiement (signature vérifiée)
+  api/health         sonde de supervision
+components/          composants d'interface (panier, en-tête, bandeau cookies…)
+lib/catalog.ts       ★ catalogue : produits, prix, textes, INCI, images
+lib/shop-config.ts   ★ paramètres : livraison, offre duo, identité du vendeur
+lib/pricing.ts       calcul du panier (partagé navigateur / serveur)
+lib/orders.ts        cycle de vie des commandes et traitement des webhooks
+prisma/              schéma et migrations versionnées
+public/images/       photos optimisées (WebP)
+proxy.ts             Content-Security-Policy par requête
+tests/               tests unitaires/intégration (unit) et parcours (e2e)
+docs/                architecture, décisions, checklist, points à confirmer
+archive/shopify-theme/  ancien thème Shopify, conservé pour référence
+```
 
-Skeleton Theme is open-sourced under the [MIT](./LICENSE.md) License.
+## Modifier la boutique
+
+- **Prix, textes, ingrédients, photos d'un produit** : `lib/catalog.ts`.
+- **Frais et seuil de livraison, remise duo, pays livrés, coordonnées du vendeur** : `lib/shop-config.ts`.
+- **Textes de la page d'accueil** : `app/page.tsx` ; **FAQ** : `components/Faq.tsx` et `app/faq/page.tsx`.
+- **Couleurs et typographie** : variables en haut de `app/globals.css`.
+- **Nouvelle photo** : la déposer dans `public/images/` (WebP, 1200 px de large max).
+
+Après chaque modification : `npm test` puis `npm run build`.
+
+## Déploiement
+
+Voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#déploiement) et la
+[checklist de mise en ligne](docs/CHECKLIST-MISE-EN-LIGNE.md). En résumé :
+
+1. Hébergeur Node.js avec HTTPS (ex. Vercel, Render, Railway, Scalingo, ou serveur dédié), région UE.
+2. Base PostgreSQL managée avec sauvegardes chiffrées (changer `provider` dans `prisma/schema.prisma`).
+3. Variables d'environnement définies dans l'interface de l'hébergeur, jamais dans Git.
+4. `npm run db:deploy` avant chaque mise en production (avec sauvegarde préalable).
+5. Webhook Stripe de production pointant vers `https://votre-domaine/api/webhooks/stripe`
+   (événements : `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`).
+
+## Exploitation au quotidien
+
+- **Commandes et remboursements** : tableau de bord Stripe (rembourser depuis Stripe :
+  le webhook met la commande à jour automatiquement).
+- **Consulter les commandes en base** (local) : `npm run db:studio`.
+- **Commande au statut `NEEDS_REVIEW`** : paiement reçu avec un montant inattendu,
+  à vérifier manuellement dans Stripe avant expédition.
+- **Supervision** : surveiller `GET /api/health` (renvoie 503 si la base est injoignable).

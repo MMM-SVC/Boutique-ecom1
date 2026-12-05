@@ -1,0 +1,59 @@
+// Modèle de données de la boutique Maison Valène.
+// Le catalogue (produits, prix) est défini dans lib/catalog.ts : il est
+// versionné avec le code et relu côté serveur à chaque commande.
+// La base stocke les commandes et les événements de paiement.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Statuts possibles (texte, voir lib/order-status.ts) :
+/// PENDING, PAYMENT_PROCESSING, PAID, FAILED, CANCELED, REFUNDED,
+/// PARTIALLY_REFUNDED, NEEDS_REVIEW
+model Order {
+  id                    String      @id @default(cuid())
+  /// Numéro lisible communiqué au client (ex. MV-7K2Q9D).
+  number                String      @unique
+  status                String      @default("PENDING")
+  currency              String      @default("eur")
+  subtotalCents         Int
+  shippingCents         Int
+  totalCents            Int
+  email                 String?
+  customerName          String?
+  /// Adresse de livraison renvoyée par Stripe (JSON sérialisé).
+  shippingAddress       String?
+  stripeSessionId       String?     @unique
+  stripePaymentIntentId String?     @unique
+  amountRefundedCents   Int         @default(0)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  paidAt                DateTime?
+  items                 OrderItem[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id             String @id @default(cuid())
+  orderId        String
+  order          Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productSlug    String
+  name           String
+  unitPriceCents Int
+  quantity       Int
+}
+
+/// Journal des webhooks Stripe traités : garantit qu'un même événement reçu
+/// plusieurs fois n'est appliqué qu'une seule fois (idempotence).
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}

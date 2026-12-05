@@ -1,12 +1,30 @@
 name: CI
-on: [push]
+on: [push, pull_request]
+
 jobs:
-  theme-check:
-    name: Theme Check
+  qualite:
+    name: Types, tests, build, parcours
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: file:./ci.db
+      SITE_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
-      - name: Theme Check
-        uses: shopify/theme-check-action@v2
+      - uses: actions/setup-node@v4
         with:
-          token: ${{ github.token }}
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Vérification des types
+        run: npm run lint
+      - name: Tests unitaires et d'intégration
+        run: npm test
+      - name: Audit des dépendances de production
+        run: npm audit --omit=dev --audit-level=critical
+      - name: Build
+        run: npm run build
+      - name: Parcours critiques (Playwright)
+        run: |
+          npx playwright install --with-deps chromium
+          DATABASE_URL=file:./e2e.db npx prisma migrate deploy
+          npm run test:e2e

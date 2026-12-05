@@ -1,20 +1,24 @@
-# OS generated files #
-######################
+# OS
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
+
+# Dépendances / build
 node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
 
-# Shopify CLI files
-.shopify/
+# Secrets — ne jamais commiter
+.env
+.env.*
+!.env.example
 
-## Release files
-release
-*.zip
+# Bases de données locales
+prisma/*.db
+prisma/*.db-journal
 
-## Local listings
-listings/
+# Tests
+test-results/
+playwright-report/
+coverage/
