@@ -21,6 +21,28 @@ Transformation 60 Jours™.
 
 Détails et justification : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## Travailler sans rien installer (Mac géré, pas de droits admin) : GitHub Codespaces
+
+Le projet contient une configuration `.devcontainer/` : un Codespace (ordinateur
+dans le cloud, Node.js déjà installé) se prépare tout seul.
+
+1. Dans VS Code, installer l'extension **GitHub Codespaces** (éditeur : GitHub).
+2. Palette de commandes (`Cmd + Maj + P`) → **Codespaces: Create New Codespace** →
+   choisir le dépôt `MMM-SVC/Boutique-ecom1`, puis la branche du projet.
+   (Ou depuis github.com : bouton vert **Code** → onglet **Codespaces** → **Create codespace**.)
+3. Attendre la fin de la préparation (installation et base de données automatiques, 2 à 4 minutes).
+4. Dans le terminal du Codespace :
+
+```bash
+npm run dev
+```
+
+5. VS Code propose d'ouvrir le port 3000 dans le navigateur : c'est le site.
+
+Les modifications se font comme en local ; penser à enregistrer son travail avec Git
+(onglet « Contrôle de code source » → Valider → Synchroniser). Arrêter le Codespace
+quand on ne s'en sert pas (il s'arrête seul après 30 minutes d'inactivité).
+
 ## Installation locale
 
 Prérequis : Node.js 20.9 ou plus récent (22 recommandé).

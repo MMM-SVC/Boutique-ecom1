@@ -14,6 +14,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Autorise le serveur de développement derrière l'URL de GitHub Codespaces.
+  allowedDevOrigins: ['*.app.github.dev'],
   reactStrictMode: true,
   images: {
     formats: ['image/avif', 'image/webp'],
