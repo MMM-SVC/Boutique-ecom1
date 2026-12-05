@@ -4,6 +4,12 @@ Boutique e-commerce du **Scalp Care System** (Méthode E.S.N™) : brosse massan
 sérum exfoliant, huile fortifiante au romarin, packs Reset 30 Jours™ et
 Transformation 60 Jours™.
 
+> **Version sans installation** : le dossier [`boutique-statique/`](boutique-statique/README.md)
+> contient la boutique en simples fichiers HTML/CSS (ouverture par double-clic,
+> paiement par liens Stripe, publication par glisser-déposer). C'est la version
+> à utiliser sur un ordinateur sans droits d'installation. Le reste de ce dépôt
+> est la version Next.js (serveur Node.js requis).
+
 > **Statut : développement / préproduction.** La boutique n'est pas prête à
 > vendre tant que les éléments de [`docs/A-CONFIRMER.md`](docs/A-CONFIRMER.md)
 > et la [checklist de mise en ligne](docs/CHECKLIST-MISE-EN-LIGNE.md) ne sont

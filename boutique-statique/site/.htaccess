@@ -1,0 +1,27 @@
+# Réglages pour un hébergement Apache (OVH, o2switch, Hostinger…).
+# Netlify et Cloudflare Pages utilisent le fichier _headers à la place.
+
+ErrorDocument 404 /404.html
+Options -Indexes
+
+# Forcer la connexion sécurisée (HTTPS)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} off
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# En-têtes de sécurité (garder identiques à _headers)
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+</IfModule>
+
+# Ne jamais servir ces fichiers
+<FilesMatch "^(_headers|\.htaccess)$">
+  Require all denied
+</FilesMatch>
